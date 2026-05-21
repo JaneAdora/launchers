@@ -15,6 +15,9 @@ pub fn three_row(area: Rect) -> [Rect; 3] {
     [c[0], c[1], c[2]]
 }
 
+/// How long a toast stays visible before it expires.
+const TOAST_TTL: Duration = Duration::from_secs(3);
+
 /// A footer keymap line plus an optional toast that expires after 3s.
 pub struct Toast {
     msg: Option<(String, Instant)>,
@@ -24,7 +27,7 @@ impl Toast {
     pub fn set(&mut self, m: impl Into<String>) { self.msg = Some((m.into(), Instant::now())); }
     pub fn active(&self) -> Option<&str> {
         match &self.msg {
-            Some((m, t)) if t.elapsed() < Duration::from_secs(3) => Some(m),
+            Some((m, t)) if t.elapsed() < TOAST_TTL => Some(m),
             _ => None,
         }
     }
