@@ -15,7 +15,7 @@ use std::io::Stdout;
 use std::time::Duration;
 use sysinfo::Signal;
 
-const FOOTER: &str = "j/k move  / filter  k term  K kill  r refresh  q quit";
+const FOOTER: &str = "j move  / filter  k term  K kill  r refresh  q quit";
 
 struct State {
     procs: Vec<Proc>,
