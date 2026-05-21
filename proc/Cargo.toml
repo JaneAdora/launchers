@@ -1,0 +1,16 @@
+[package]
+name = "proc"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "proc"
+path = "src/main.rs"
+
+[dependencies]
+launcher-core = { path = "../launcher-core" }
+ratatui = { workspace = true }
+crossterm = { workspace = true }
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+sysinfo = "0.32"

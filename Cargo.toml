@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["launcher-core", "gst", "clip", "op"]
+members = ["launcher-core", "gst", "clip", "op", "proc"]
 
 [workspace.dependencies]
 ratatui = "0.29"
