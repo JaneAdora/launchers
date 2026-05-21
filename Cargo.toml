@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["launcher-core"]   # gst added in Task 7
+members = ["launcher-core", "gst"]
 
 [workspace.dependencies]
 ratatui = "0.29"
