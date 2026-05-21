@@ -58,7 +58,7 @@ fn event_loop(term: &mut Terminal<CrosstermBackend<Stdout>>) -> anyhow::Result<R
     let mut state = State::new();
 
     loop {
-        term.draw(|f| draw(f, &state))?;
+        term.draw(|f| draw(f, &mut state))?;
         if !event::poll(Duration::from_millis(200))? { continue; }
         let Event::Key(k) = event::read()? else { continue };
         if state.searching {
@@ -93,7 +93,7 @@ fn event_loop(term: &mut Terminal<CrosstermBackend<Stdout>>) -> anyhow::Result<R
     }
 }
 
-fn draw(f: &mut Frame, state: &State) {
+fn draw(f: &mut Frame, state: &mut State) {
     let [head, body, foot] = three_row(f.area());
     let title = if state.searching {
         format!(" gst  /{}", state.query)
@@ -102,11 +102,15 @@ fn draw(f: &mut Frame, state: &State) {
     };
     f.render_widget(Paragraph::new(Line::from(Span::styled(title, theme::header()))), head);
 
+    let height = body.height as usize;
+    let offset = state.list.scroll_to_fit(height);
     let highlighted = state.list.selected_index();
     let lines: Vec<Line> = state
         .visible
         .iter()
         .enumerate()
+        .skip(offset)
+        .take(height)
         .map(|(row, &i)| {
             let r = &state.repos[i];
             let is_active = highlighted == Some(row);

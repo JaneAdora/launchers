@@ -1,5 +1,5 @@
 //! Interactive op: browse 1Password items, copy password (auto-clearing).
-use crate::source::{field, list, Item};
+use crate::source::{list, secret, Item};
 use crossterm::event::{self, Event, KeyCode};
 use launcher_core::clipboard::osc52_sequence;
 use launcher_core::exit::{finish, RunOutcome};
@@ -70,7 +70,7 @@ pub fn run() -> anyhow::Result<()> {
 fn event_loop(term: &mut Terminal<CrosstermBackend<Stdout>>) -> anyhow::Result<RunOutcome> {
     let mut state = State::new();
     loop {
-        term.draw(|f| draw(f, &state))?;
+        term.draw(|f| draw(f, &mut state))?;
         if !event::poll(Duration::from_millis(200))? { continue; }
         let Event::Key(k) = event::read()? else { continue };
         if state.searching {
@@ -89,14 +89,14 @@ fn event_loop(term: &mut Terminal<CrosstermBackend<Stdout>>) -> anyhow::Result<R
             KeyCode::Char('/') => state.searching = true,
             KeyCode::Char('y') => {
                 if let Some(it) = state.focused() {
-                    let pw = field(&it.id, "password");
+                    let pw = secret(it);
                     if pw.is_empty() { state.toast.set("no password"); }
                     else { copy_secret(&pw); state.toast.set("copied (clears 30s)"); }
                 }
             }
             KeyCode::Char('e') => {
                 if let Some(it) = state.focused() {
-                    let pw = field(&it.id, "password");
+                    let pw = secret(it);
                     state.toast.set(if pw.is_empty() { "no password".into() } else { pw });
                 }
             }
@@ -105,7 +105,7 @@ fn event_loop(term: &mut Terminal<CrosstermBackend<Stdout>>) -> anyhow::Result<R
     }
 }
 
-fn draw(f: &mut Frame, state: &State) {
+fn draw(f: &mut Frame, state: &mut State) {
     let [head, body, foot] = three_row(f.area());
     let title = if state.searching {
         format!(" 1p  /{}", state.query)
@@ -114,8 +114,10 @@ fn draw(f: &mut Frame, state: &State) {
     };
     f.render_widget(Paragraph::new(Line::from(Span::styled(title, theme::header()))), head);
 
+    let height = body.height as usize;
+    let offset = state.list.scroll_to_fit(height);
     let highlighted = state.list.selected_index();
-    let lines: Vec<Line> = state.visible.iter().enumerate().map(|(row, &i)| {
+    let lines: Vec<Line> = state.visible.iter().enumerate().skip(offset).take(height).map(|(row, &i)| {
         let it = &state.items[i];
         let is_active = highlighted == Some(row);
         let marker = if is_active { "> " } else { "  " };

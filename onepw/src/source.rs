@@ -74,15 +74,80 @@ pub fn list() -> Vec<Item> {
     }
 }
 
-/// Fetch a single field (e.g. "password") for an item, revealed. Returns empty on error.
-pub fn field(item_id: &str, field: &str) -> String {
+#[derive(Deserialize)]
+struct RawField {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    label: String,
+    #[serde(default)]
+    purpose: String,
+    #[serde(rename = "type", default)]
+    kind: String,
+    value: Option<String>,
+}
+
+/// Fetch the primary secret for an item, revealed. Returns empty on error/none.
+///
+/// Two things the old `op item get <id> --fields password` got wrong:
+/// 1. Service accounts REQUIRE a vault on `item get` ("a vault query must be
+///    provided when this command is called by a service account"), so we pass
+///    `--vault`.
+/// 2. The secret is not always the `password` field: API credentials, SSH keys,
+///    and logins with custom fields store it elsewhere. We fetch the item JSON
+///    and let `pick_secret` choose the best concealed value.
+pub fn secret(item: &Item) -> String {
     let o = Command::new(op_bin())
-        .args(["item", "get", item_id, "--fields", field, "--reveal"])
+        .args([
+            "item",
+            "get",
+            &item.id,
+            "--vault",
+            &item.vault,
+            "--format=json",
+            "--reveal",
+        ])
         .output();
     match o {
-        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim().to_string(),
+        Ok(o) if o.status.success() => pick_secret(&String::from_utf8_lossy(&o.stdout)),
         _ => String::new(),
     }
+}
+
+/// Choose which field value to surface as "the" secret, in priority order:
+/// the canonical `password` field, then a PASSWORD-purpose field, then an
+/// API-credential field, then a concealed field whose name looks secret-y,
+/// then any concealed field that has a value. Empty if none qualifies.
+fn pick_secret(json: &str) -> String {
+    #[derive(Deserialize)]
+    struct Doc {
+        #[serde(default)]
+        fields: Vec<RawField>,
+    }
+    let doc: Doc = match serde_json::from_str(json) {
+        Ok(d) => d,
+        Err(_) => return String::new(),
+    };
+    let has_val = |f: &&RawField| f.value.as_deref().map_or(false, |v| !v.is_empty());
+    let looks_secret = |f: &&RawField| {
+        let s = format!("{} {}", f.id, f.label).to_lowercase();
+        ["secret", "token", "key", "credential", "password"]
+            .iter()
+            .any(|w| s.contains(w))
+    };
+    doc.fields
+        .iter()
+        .find(|f| f.id == "password" && has_val(f))
+        .or_else(|| doc.fields.iter().find(|f| f.purpose == "PASSWORD" && has_val(f)))
+        .or_else(|| doc.fields.iter().find(|f| f.id == "credential" && has_val(f)))
+        .or_else(|| {
+            doc.fields
+                .iter()
+                .find(|f| f.kind == "CONCEALED" && has_val(f) && looks_secret(f))
+        })
+        .or_else(|| doc.fields.iter().find(|f| f.kind == "CONCEALED" && has_val(f)))
+        .and_then(|f| f.value.clone())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -115,5 +180,32 @@ mod tests {
                 "op binary must never resolve to this executable"
             );
         }
+    }
+
+    #[test]
+    fn pick_login_password() {
+        let j = r#"{"fields":[{"id":"username","value":"u"},
+            {"id":"password","purpose":"PASSWORD","type":"CONCEALED","value":"pw1"}]}"#;
+        assert_eq!(pick_secret(j), "pw1");
+    }
+
+    #[test]
+    fn pick_skips_empty_password_for_custom_concealed() {
+        let j = r#"{"fields":[{"id":"password","purpose":"PASSWORD","type":"CONCEALED","value":null},
+            {"id":"abc","label":"agentmail-api-key","type":"CONCEALED","value":"tok"}]}"#;
+        assert_eq!(pick_secret(j), "tok");
+    }
+
+    #[test]
+    fn pick_prefers_secrety_label_over_first_concealed() {
+        let j = r#"{"fields":[{"id":"x","label":"client_id","type":"CONCEALED","value":"theid"},
+            {"id":"y","label":"client_secret","type":"CONCEALED","value":"thesecret"}]}"#;
+        assert_eq!(pick_secret(j), "thesecret");
+    }
+
+    #[test]
+    fn pick_none_when_no_concealed() {
+        assert_eq!(pick_secret(r#"{"fields":[{"id":"username","value":"u"}]}"#), "");
+        assert_eq!(pick_secret("not json"), "");
     }
 }
