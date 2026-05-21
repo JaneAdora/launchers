@@ -24,9 +24,11 @@ pub fn snapshot() -> Vec<Proc> {
     sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
     std::thread::sleep(std::time::Duration::from_millis(200));
     sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    let self_pid = std::process::id();
     let procs = sys
         .processes()
         .iter()
+        .filter(|(pid, _)| pid.as_u32() != self_pid)
         .map(|(pid, p)| Proc {
             pid: pid.as_u32(),
             name: p.name().to_string_lossy().into_owned(),
