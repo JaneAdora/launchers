@@ -5,3 +5,4 @@ pub mod theme;
 pub mod exit;
 pub mod list;
 pub mod ui;
+pub mod tui;

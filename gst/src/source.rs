@@ -1,6 +1,7 @@
 //! Repo discovery and git status/log parsing. Pure functions are unit-tested;
 //! the actual `git` subprocess calls are thin wrappers around them.
 use std::path::PathBuf;
+use std::process::Command;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Commit {
@@ -47,8 +48,6 @@ mod tests {
         assert_eq!(c[0], Commit { sha: "a1b2c3".into(), subject: "weather: wrap forecast".into() });
     }
 }
-
-use std::process::Command;
 
 /// Roots to scan for repos: $WT_ROOTS (colon-list) else ~/projects + ~/Projects.
 pub fn roots() -> Vec<PathBuf> {

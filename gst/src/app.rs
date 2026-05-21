@@ -1,15 +1,17 @@
 //! Interactive gst: list repos (dirty first), filter, act with exit-with-command.
 use crate::source::{discover_repos, recent_commits, Repo};
 use crossterm::event::{self, Event, KeyCode};
-use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen};
 use launcher_core::exit::{finish, RunOutcome};
 use launcher_core::filter::filter_indices;
 use launcher_core::list::Selection;
 use launcher_core::theme;
+use launcher_core::tui::{terminal, TerminalGuard};
 use launcher_core::ui::{render_footer, three_row, Toast};
+use ratatui::backend::CrosstermBackend;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
-use ratatui::Frame;
+use ratatui::{Frame, Terminal};
+use std::io::Stdout;
 use std::time::Duration;
 
 const FOOTER: &str = "j/k move  / filter  o cd  y copy sha  q quit";
@@ -35,18 +37,25 @@ impl State {
         self.list.set_len(self.visible.len());
     }
     fn focused(&self) -> Option<&Repo> {
-        self.visible.get(self.list.selected).map(|&i| &self.repos[i])
+        self.list
+            .selected_index()
+            .and_then(|i| self.visible.get(i))
+            .map(|&i| &self.repos[i])
     }
 }
 
 pub fn run() -> anyhow::Result<()> {
-    enable_raw_mode()?;
-    let mut stdout = std::io::stdout();
-    crossterm::execute!(stdout, EnterAlternateScreen)?;
-    let backend = ratatui::backend::CrosstermBackend::new(stdout);
-    let mut term = ratatui::Terminal::new(backend)?;
+    let outcome = {
+        let _guard = TerminalGuard::enter()?;
+        let mut term = terminal()?;
+        event_loop(&mut term)? // guard drops here even on early `?`
+    };
+    finish(outcome);
+    Ok(())
+}
+
+fn event_loop(term: &mut Terminal<CrosstermBackend<Stdout>>) -> anyhow::Result<RunOutcome> {
     let mut state = State::new();
-    let mut outcome = RunOutcome::Quit;
 
     loop {
         term.draw(|f| draw(f, &state))?;
@@ -63,32 +72,25 @@ pub fn run() -> anyhow::Result<()> {
             continue;
         }
         match k.code {
-            KeyCode::Char('q') | KeyCode::Esc => break,
+            KeyCode::Char('q') | KeyCode::Esc => return Ok(RunOutcome::Quit),
             KeyCode::Char('j') | KeyCode::Down => state.list.down(),
             KeyCode::Char('k') | KeyCode::Up => state.list.up(),
             KeyCode::Char('/') => { state.searching = true; }
             KeyCode::Char('o') => {
                 if let Some(r) = state.focused() {
-                    outcome = RunOutcome::PrintAndExit(format!("cd {}", r.path.display()));
-                    break;
+                    return Ok(RunOutcome::PrintAndExit(format!("cd {}", r.path.display())));
                 }
             }
             KeyCode::Char('y') => {
                 if let Some(r) = state.focused() {
                     if let Some(c) = recent_commits(&r.path, 1).first() {
-                        outcome = RunOutcome::PrintAndExit(c.sha.clone());
-                        break;
+                        return Ok(RunOutcome::PrintAndExit(c.sha.clone()));
                     }
                 }
             }
             _ => {}
         }
     }
-
-    crossterm::execute!(std::io::stdout(), LeaveAlternateScreen)?;
-    disable_raw_mode()?;
-    finish(outcome);
-    Ok(())
 }
 
 fn draw(f: &mut Frame, state: &State) {
@@ -100,14 +102,16 @@ fn draw(f: &mut Frame, state: &State) {
     };
     f.render_widget(Paragraph::new(Line::from(Span::styled(title, theme::header()))), head);
 
+    let highlighted = state.list.selected_index();
     let lines: Vec<Line> = state
         .visible
         .iter()
         .enumerate()
         .map(|(row, &i)| {
             let r = &state.repos[i];
-            let marker = if row == state.list.selected { "> " } else { "  " };
-            let style = if row == state.list.selected { theme::active_row() } else { theme::dim() };
+            let is_active = highlighted == Some(row);
+            let marker = if is_active { "> " } else { "  " };
+            let style = if is_active { theme::active_row() } else { theme::dim() };
             Line::from(vec![Span::styled(
                 format!("{marker}{}  {} dirty", r.name, r.dirty),
                 style,
