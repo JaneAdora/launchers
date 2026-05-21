@@ -379,7 +379,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "op"
+name = "onepw"
 version = "0.1.0"
 dependencies = [
  "anyhow",

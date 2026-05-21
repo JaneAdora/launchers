@@ -108,9 +108,9 @@ fn event_loop(term: &mut Terminal<CrosstermBackend<Stdout>>) -> anyhow::Result<R
 fn draw(f: &mut Frame, state: &State) {
     let [head, body, foot] = three_row(f.area());
     let title = if state.searching {
-        format!(" op  /{}", state.query)
+        format!(" 1p  /{}", state.query)
     } else {
-        format!(" op  {} items", state.items.len())
+        format!(" 1p  {} items", state.items.len())
     };
     f.render_widget(Paragraph::new(Line::from(Span::styled(title, theme::header()))), head);
 

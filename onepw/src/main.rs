@@ -6,7 +6,7 @@ use launcher_core::summary::{wants_summary, Summary};
 /// op is palette-only in glance (no card), but it still answers --summary --json
 /// for consistency. It emits ONLY a count — never item titles or secrets.
 fn build_summary(items: &[source::Item]) -> Summary {
-    Summary::new("op", format!("{} items", items.len()), Vec::new(), items.len())
+    Summary::new("1p", format!("{} items", items.len()), Vec::new(), items.len())
 }
 
 fn main() -> anyhow::Result<()> {
