@@ -78,7 +78,10 @@ fn event_loop(term: &mut Terminal<CrosstermBackend<Stdout>>) -> anyhow::Result<R
             KeyCode::Char('/') => { state.searching = true; }
             KeyCode::Char('o') => {
                 if let Some(r) = state.focused() {
-                    return Ok(RunOutcome::PrintAndExit(format!("cd {}", r.path.display())));
+                    return Ok(RunOutcome::PrintAndExit(format!(
+                        "cd {}",
+                        launcher_core::exit::shell_quote(&r.path.display().to_string())
+                    )));
                 }
             }
             KeyCode::Char('y') => {

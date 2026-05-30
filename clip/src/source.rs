@@ -63,7 +63,7 @@ pub fn decode(id: &str) -> String {
 
 /// Delete an entry by piping its original list line to `cliphist delete`.
 pub fn delete(raw_line: &str) {
-    if let Ok(mut child) = Command::new("cliphist").arg("delete").stdin(Stdio::piped()).spawn() {
+    if let Ok(mut child) = Command::new("cliphist").arg("delete").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
         if let Some(mut stdin) = child.stdin.take() {
             let _ = stdin.write_all(raw_line.as_bytes());
         }
@@ -73,7 +73,7 @@ pub fn delete(raw_line: &str) {
 
 /// Re-copy text to the Wayland clipboard (best-effort; OSC 52 is handled separately).
 pub fn wl_copy(text: &str) {
-    if let Ok(mut child) = Command::new("wl-copy").stdin(Stdio::piped()).spawn() {
+    if let Ok(mut child) = Command::new("wl-copy").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
         if let Some(mut stdin) = child.stdin.take() {
             let _ = stdin.write_all(text.as_bytes());
         }

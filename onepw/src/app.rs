@@ -49,12 +49,16 @@ fn copy_secret(s: &str) {
     let mut out = std::io::stdout();
     let _ = out.write_all(seq.as_bytes());
     let _ = out.flush();
-    if let Ok(mut c) = Command::new("wl-copy").stdin(std::process::Stdio::piped()).spawn() {
+    if let Ok(mut c) = Command::new("wl-copy").stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn() {
         if let Some(mut si) = c.stdin.take() { let _ = si.write_all(s.as_bytes()); }
         let _ = c.wait();
     }
     // Detached best-effort auto-clear (Wayland clipboard only; OSC 52 can't be cleared).
-    let _ = Command::new("sh").args(["-c", "sleep 30 && wl-copy --clear"]).spawn();
+    let _ = Command::new("sh")
+        .args(["-c", "sleep 30 && wl-copy --clear"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
 }
 
 pub fn run() -> anyhow::Result<()> {
