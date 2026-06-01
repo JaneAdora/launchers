@@ -73,10 +73,5 @@ pub fn delete(raw_line: &str) {
 
 /// Re-copy text to the Wayland clipboard (best-effort; OSC 52 is handled separately).
 pub fn wl_copy(text: &str) {
-    if let Ok(mut child) = Command::new("wl-copy").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
-        if let Some(mut stdin) = child.stdin.take() {
-            let _ = stdin.write_all(text.as_bytes());
-        }
-        let _ = child.wait();
-    }
+    suite_term::clipboard::wl_copy(text);
 }

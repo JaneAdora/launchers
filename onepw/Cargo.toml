@@ -9,6 +9,7 @@ path = "src/main.rs"
 
 [dependencies]
 launcher-core = { path = "../launcher-core" }
+suite-term = { git = "https://github.com/JaneAdora/suite-term", rev = "eec40bcd1516156d5245ef73aeb4a5aef243d497", features = ["clipboard"] }
 ratatui = { workspace = true }
 crossterm = { workspace = true }
 anyhow = { workspace = true }

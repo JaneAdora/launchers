@@ -13,7 +13,6 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::{Frame, Terminal};
 use std::io::{Stdout, Write};
-use std::process::Command;
 use std::time::Duration;
 
 const FOOTER: &str = "j/k move  / filter  y copy pw  e reveal  q quit";
@@ -45,20 +44,13 @@ impl State {
 
 /// Copy to OSC 52 + Wayland clipboard, and schedule a 30s auto-clear of wl clipboard.
 fn copy_secret(s: &str) {
-    let (seq, _) = osc52_sequence(s);
+    let seq = osc52_sequence(s).sequence;
     let mut out = std::io::stdout();
     let _ = out.write_all(seq.as_bytes());
     let _ = out.flush();
-    if let Ok(mut c) = Command::new("wl-copy").stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn() {
-        if let Some(mut si) = c.stdin.take() { let _ = si.write_all(s.as_bytes()); }
-        let _ = c.wait();
-    }
+    suite_term::clipboard::wl_copy(s);
     // Detached best-effort auto-clear (Wayland clipboard only; OSC 52 can't be cleared).
-    let _ = Command::new("sh")
-        .args(["-c", "sleep 30 && wl-copy --clear"])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
+    suite_term::clipboard::wl_clear_after_secs(30);
 }
 
 pub fn run() -> anyhow::Result<()> {

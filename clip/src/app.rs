@@ -84,7 +84,7 @@ fn event_loop(term: &mut Terminal<CrosstermBackend<Stdout>>) -> anyhow::Result<R
             KeyCode::Char('y') => {
                 if let Some(e) = state.focused() {
                     let content = decode(&e.id);
-                    let (seq, _) = osc52_sequence(&content);
+                    let seq = osc52_sequence(&content).sequence;
                     let mut out = std::io::stdout();
                     let _ = out.write_all(seq.as_bytes());
                     let _ = out.flush();
